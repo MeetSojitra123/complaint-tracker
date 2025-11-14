@@ -20,6 +20,25 @@ const UserSchema = new mongoose.Schema({
     enum: ['user', 'admin', 'repairer'],
     default: 'user'
   },
+  specialization: {
+    type: String,
+    enum: ['Electrical', 'Plumbing', 'Infrastructure', 'Cleaning', 'HVAC', 'General'],
+    required: function() {
+      return this.role === 'repairer';
+    }
+  },
+  phone: {
+    type: String,
+    required: function() {
+      return this.role === 'repairer';
+    }
+  },
+  experience: {
+    type: String,
+    required: function() {
+      return this.role === 'repairer';
+    }
+  },
   createdAt: {
     type: Date,
     default: Date.now

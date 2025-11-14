@@ -2,11 +2,12 @@ const express = require('express');
 const router = express.Router();
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const JWT_SECRET = process.env.JWT_SECRET || 'dev_jwt_secret_change_me';
 
 // Register a new user
 router.post('/register', async (req, res) => {
   try {
-    const { name, email, password, role } = req.body;
+    const { name, email, password, role, specialization, phone, experience } = req.body;
     
     // Check if user already exists
     let user = await User.findOne({ email });
@@ -15,11 +16,15 @@ router.post('/register', async (req, res) => {
     }
     
     // Create new user
+    const isRepairer = role === 'repairer';
     user = new User({
       name,
       email,
       password,
-      role: role || 'user'
+      role: role || 'user',
+      specialization: isRepairer ? specialization : undefined,
+      phone: isRepairer ? phone : undefined,
+      experience: isRepairer ? experience : undefined,
     });
     
     await user.save();
@@ -34,16 +39,23 @@ router.post('/register', async (req, res) => {
     
     jwt.sign(
       payload,
-      process.env.JWT_SECRET,
+      JWT_SECRET,
       { expiresIn: '24h' },
       (err, token) => {
         if (err) throw err;
-        res.json({ token, user: { id: user.id, name: user.name, email: user.email, role: user.role } });
+        res.json({ token, user: { id: user.id, name: user.name, email: user.email, role: user.role, specialization: user.specialization, phone: user.phone, experience: user.experience, createdAt: user.createdAt } });
       }
     );
   } catch (err) {
-    console.error(err.message);
-    res.status(500).send('Server error');
+    console.error('REGISTER_ERROR:', err);
+    if (err.name === 'ValidationError') {
+      const messages = Object.values(err.errors).map(e => e.message);
+      return res.status(400).json({ message: messages.join(', ') });
+    }
+    if (err.code === 11000) { // duplicate key
+      return res.status(400).json({ message: 'Email already in use' });
+    }
+    res.status(500).json({ message: 'Server error' });
   }
 });
 
@@ -74,16 +86,16 @@ router.post('/login', async (req, res) => {
     
     jwt.sign(
       payload,
-      process.env.JWT_SECRET,
+      JWT_SECRET,
       { expiresIn: '24h' },
       (err, token) => {
         if (err) throw err;
-        res.json({ token, user: { id: user.id, name: user.name, email: user.email, role: user.role } });
+        res.json({ token, user: { id: user.id, name: user.name, email: user.email, role: user.role, specialization: user.specialization, phone: user.phone, experience: user.experience, createdAt: user.createdAt } });
       }
     );
   } catch (err) {
-    console.error(err.message);
-    res.status(500).send('Server error');
+    console.error('LOGIN_ERROR:', err);
+    res.status(500).json({ message: 'Server error' });
   }
 });
 
