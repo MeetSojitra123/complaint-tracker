@@ -53,20 +53,31 @@ router.post('/', async (req, res) => {
 // Update complaint status
 router.put('/:id', async (req, res) => {
   try {
-    const { status, assignedTo } = req.body;
-    
+    const { status } = req.body;
+    const hasAssignedToField = Object.prototype.hasOwnProperty.call(req.body, 'assignedTo');
+    const newAssignedTo = hasAssignedToField ? req.body.assignedTo : undefined; // can be null
+
     const complaint = await Complaint.findById(req.params.id);
     if (!complaint) {
       return res.status(404).json({ message: 'Complaint not found' });
     }
-    
-    if (status) complaint.status = status;
-    if (assignedTo) complaint.assignedTo = assignedTo;
-    
+
+    if (typeof status === 'string' && status.length > 0) {
+      complaint.status = status;
+    }
+    if (hasAssignedToField) {
+      // allow assigning, reassigning, or unassigning (null)
+      complaint.assignedTo = newAssignedTo || null;
+    }
+
     complaint.updatedAt = Date.now();
     await complaint.save();
-    
-    res.json(complaint);
+
+    const populated = await Complaint.findById(complaint._id)
+      .populate('submittedBy', 'name email')
+      .populate('assignedTo', 'name email');
+
+    res.json(populated);
   } catch (err) {
     console.error(err.message);
     res.status(500).send('Server error');
